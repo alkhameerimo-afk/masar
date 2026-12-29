@@ -157,6 +157,13 @@ nav{inset-inline:40% 0;top:0;bottom:auto;border:0;background:var(--bg);padding:2
 nav .t{flex-direction:row;gap:8px;font-size:16px;padding:0 14px}nav .add{justify-self:end;padding:0 28px}
 .meter{top:90px}.toast{bottom:28px}
 }
+/* receipt */
+.share{display:grid;gap:12px;background:var(--soft);border-radius:18px;padding:14px}.share .seg{background:var(--bg)}.share .seg label{font-size:14px;padding:0 4px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 92px 74px;gap:8px;align-items:center}.it input{padding:8px 10px}.it input+input{direction:ltr;text-align:right}
+.it button{min-height:44px;border-radius:22px;text-align:center;font-size:14px;font-weight:600;background:var(--fill);color:var(--bg)}.it.no button{background:none;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}.it.no input{text-decoration:line-through;color:var(--ink2)}
+.mine{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:600}.mine b{font-size:24px;font-weight:500}
+.thumb{display:flex;align-items:center;gap:12px}.thumb img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.big-pic{width:100%;border-radius:12px;display:block}
 /* motion: only ever answers a tap */
 @keyframes from-l{from{opacity:0;transform:translateX(-32px)}}@keyframes from-r{from{opacity:0;transform:translateX(32px)}}
 @keyframes rise{from{transform:translateY(100%)}}@keyframes sink{to{transform:translateY(100%)}}@keyframes fade{from{opacity:0}}@keyframes fadeout{to{opacity:0}}
@@ -201,7 +208,7 @@ dialog.bye{animation:sink .2s ease-in forwards;pointer-events:none}dialog.bye::b
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="supabase.js?v=1"></script>
-<script src="read.js?v=4"></script>
+<script src="read.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -341,7 +348,7 @@ function lines(list,cats,far){
   for(const e of list){
     if(e.date!==d){d=e.date;h+=`<p class="day">${dname(d)}${far?' '+d.slice(0,4):''}</p>`}
     const what=e.mv?`${e.delta<0?(e.jar==='save'?'سحب من الادخار':'بيع ذهب'):(e.jar==='save'?'إيداع في الادخار':'ذهب جديد')}: ${e.jar==='save'?bd(Math.abs(e.delta)):gr(Math.abs(e.delta))}`:KIND[e.kind];
-    h+=`<button class="tx" id="e-${esc(e.id)}" data-act="edit:${e.mv?'jar':'tx'}:${esc(e.id)}"><span><b>${esc(title(e)||nm(e))}</b><span class="mut">${title(e)?esc(nm(e))+'، ':''}${what}${e.place&&e.note?'، '+esc(e.note):''}</span></span><span>${e.val?(e.val>0?'+':'')+num(e.val):'<span class="mut">خارج الميزانية</span>'}</span></button>`;
+    h+=`<button class="tx" id="e-${esc(e.id)}" data-act="edit:${e.mv?'jar':'tx'}:${esc(e.id)}"><span><b>${esc(title(e)||nm(e))}</b><span class="mut">${title(e)?esc(nm(e))+'، ':''}${what}${e.full?`، حصتك من ${bd(e.full)}`:''}${e.pic?'، معها صورة':''}${e.place&&e.note?'، '+esc(e.note):''}</span></span><span>${e.val?(e.val>0?'+':'')+num(e.val):'<span class="mut">خارج الميزانية</span>'}</span></button>`;
   }
   return h;
 }
@@ -387,13 +394,13 @@ function save(blob,name){
 
 /* ---------- split editor ---------- */
 const toEd=()=>({cats:catsNow().map(c=>({...c,raw:plain(c.v,c.type==='fix'?3:2)})),jars:Object.fromEntries(['save','gold'].map(k=>[k,{open:plain(set.jars?.[k]?.open),goal:plain(set.jars?.[k]?.goal)}])),pay:String(set.payday||1)});
-const FOOT=`<div class="sec"><h2>نسخة احتياطية</h2></div><p class="mut">ملف فيه كل بياناتك، تحفظه عندك وترجّعه متى ما تبي.</p><button class="b2" id="bk" data-act="backup">نزّل نسخة</button><label class="b2 pick"><input type="file" id="rst" accept=".json,application/json">رجّع نسخة</label><button class="lnk" id="lout" data-act="logout" style="margin-top:20px">تسجيل خروج</button>`;
+const FOOT=`<div class="sec"><h2>نسخة احتياطية</h2></div><p class="mut">ملف فيه كل بياناتك بدون الصور، تحفظه عندك وترجّعه متى ما تبي.</p><button class="b2" id="bk" data-act="backup">نزّل نسخة</button><label class="b2 pick"><input type="file" id="rst" accept=".json,application/json">رجّع نسخة</label><button class="lnk" id="lout" data-act="logout" style="margin-top:20px">تسجيل خروج</button>`;
 function backup(){save(new Blob([JSON.stringify({app:'dana',v:1,rows:db.dump()})],{type:'application/json'}),`dana-backup-${today()}.json`)}
 function goodRow(r){
   if(!Array.isArray(r)||typeof r[0]!=='string'||!r[1]||typeof r[1]!=='object')return false;const[i,d]=r,I=Number.isInteger,D=/^\d{4}-\d\d-\d\d$/,C=a=>Array.isArray(a)&&a.every(c=>/^[\w-]{1,40}$/.test(c?.id)&&typeof c.name==='string'&&['fix','pct'].includes(c.type)&&I(c.v)&&[undefined,'save','gold'].includes(c.jar));
   if(i==='budget/settings')return C(d.cats)&&['save','gold'].every(k=>I(d.jars?.[k]?.open)&&I(d.jars[k].goal));
   if(/^months\/\d{4}-\d\d$/.test(i))return C(d.cats)&&(d.salary===undefined||I(d.salary));
-  if(/^txns\/[\w-]{1,35}$/.test(i))return I(d.amt)&&D.test(d.date)&&Object.hasOwn(KIND,d.kind)&&typeof d.cat==='string';
+  if(/^txns\/[\w-]{1,35}$/.test(i))return I(d.amt)&&D.test(d.date)&&Object.hasOwn(KIND,d.kind)&&typeof d.cat==='string'&&(d.full===undefined||I(d.full))&&(d.split===undefined||['part','items'].includes(d.split?.m)&&Array.isArray(d.split.items)&&d.split.items.every(x=>typeof x?.n==='string'&&I(x.p)));
   return /^jar\/[\w-]{1,36}$/.test(i)&&I(d.delta)&&I(d.paid)&&D.test(d.date)&&['save','gold'].includes(d.jar);
 }
 async function restore(f){
@@ -458,7 +465,7 @@ function drawSheet(){
     const cs=catsNow().filter(c=>!c.jar);if(v.cat&&!cs.some(c=>c.id===v.cat))cs.push({id:v.cat,name:sh.cn||'قسم قديم'});
     const often=ex?[]:Object.values(all.filter(t=>t.kind==='exp'&&title(t)&&cs.some(c=>c.id===t.cat)).reduce((o,t)=>{const k=Reader.norm(title(t));(o[k]??={t,n:0}).n++;return o},{})).sort((a,b)=>b.n-a.n||b.t.date.localeCompare(a.t.date)).slice(0,6);
     b=(ex?'':`<div class="quick"><label class="fld" for="s-say">اكتبها بكلمتين، أو الصق رسالة البنك</label><textarea id="s-say" name="say" rows="1" maxlength="1500" placeholder="مثل: كيتا 4.180 أكل">${esc(v.say)}</textarea>
-<label class="pic"><input type="file" id="s-pic" accept="image/*"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg>صورة حوالة أو فاتورة</label><p id="s-st" role="status">${esc(sh.st||'الصورة تنقرأ داخل تلفونك بس، وما تنحفظ.')}</p></div>${often.length?`<div class="chips scr" style="margin:0 -18px" aria-label="أماكنك المتكررة">${often.map(({t})=>`<button type="button" class="chip" data-act="again:${esc(t.id)}">${esc(title(t))}</button>`).join('')}</div>`:''}`)+seg('kind',v,Object.entries(KIND))+`<p class="mut" id="s-hint"></p>`+amt(v,'المبلغ','د.ب')+`<label class="fld">المكان أو الشخص<input type="text" id="s-place" name="place" maxlength="60" value="${esc(v.place)}" autocomplete="off"></label>`+`<fieldset style="border:0;padding:0;margin:0"><legend class="fld" style="margin-bottom:6px">القسم</legend><div class="chips">${cs.map((c,i)=>`<label class="chip"><input type="radio" name="cat" id="s-cat-${i}" value="${esc(c.id)}"${v.cat===c.id?' checked':''}>${esc(c.name)}</label>`).join('')}${ex?'':'<button type="button" class="chip" data-act="tojar:save">إيداع ادخار</button><button type="button" class="chip" data-act="tojar:gold">شراء ذهب</button>'}</div>${cs.length?'':'<p class="mut" style="margin-top:8px">ما عندك أقسام للحين. أضفها من التوزيع.</p>'}</fieldset>`+fDate(v)+fNote(v);
+<label class="pic"><input type="file" id="s-pic" accept="image/*"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg>صورة رصيد أو حوالة</label><p id="s-st" role="status">${esc(sh.st||'الصورة تنقرأ داخل تلفونك، ونسخة مصغّرة منها تنحفظ في حسابك مع العملية.')}</p></div>${often.length?`<div class="chips scr" style="margin:0 -18px" aria-label="أماكنك المتكررة">${often.map(({t})=>`<button type="button" class="chip" data-act="again:${esc(t.id)}">${esc(title(t))}</button>`).join('')}</div>`:''}`)+seg('kind',v,Object.entries(KIND))+`<p class="mut" id="s-hint"></p>`+(ex&&sh.orig.pic||sh.img?`<div class="thumb" id="s-th"></div>`:'<div class="thumb" id="s-th" hidden></div>')+amt(v,'المبلغ','د.ب')+`<div id="s-sh"></div>`+`<label class="fld">المكان أو الشخص<input type="text" id="s-place" name="place" maxlength="60" value="${esc(v.place)}" autocomplete="off"></label>`+`<fieldset style="border:0;padding:0;margin:0"><legend class="fld" style="margin-bottom:6px">القسم</legend><div class="chips">${cs.map((c,i)=>`<label class="chip"><input type="radio" name="cat" id="s-cat-${i}" value="${esc(c.id)}"${v.cat===c.id?' checked':''}>${esc(c.name)}</label>`).join('')}${ex?'':'<button type="button" class="chip" data-act="tojar:save">إيداع ادخار</button><button type="button" class="chip" data-act="tojar:gold">شراء ذهب</button>'}</div>${cs.length?'':'<p class="mut" style="margin-top:8px">ما عندك أقسام للحين. أضفها من التوزيع.</p>'}</fieldset>`+fDate(v)+fNote(v);
   }
   if(sh.type==='restore'){t='رجّع نسخة';go='رجّعها';const n=sh.rows.filter(([i])=>/^(txns|jar)/.test(i)).length;b=`<p>النسخة فيها <span class="n">${n}</span> عملية مع إعداداتك. أي عملية معدّلة بعد النسخة ترجع مثل ما كانت، والعمليات الجديدة ما تنمسح.</p>`}
   if(sh.type==='jar'){
@@ -469,9 +476,44 @@ function drawSheet(){
     +(inn?g?amt(v,`دفعت كم؟ (ينحسب من «${esc(c.name)}»، وخله فاضي إذا هدية)`,'د.ب','paid'):`<label class="chk"><input type="checkbox" id="s-cnt" name="cnt"${v.cnt?' checked':''}>احسبه من ميزانية «${esc(c.name)}» هالشهر</label>`:`<p class="mut">ينقص من رصيدك هني بس، وما يغير ميزانية الشهر.</p>`)+fDate(v)+fNote(v);
   }
   keep($('dlg'),`<form id="sf" novalidate><div class="dh"><h2 id="dt">${t}</h2><button type="button" data-act="close" aria-label="إغلاق">${X}</button></div>${b}<p class="err" id="se" role="alert"></p><button class="pri" id="s-go">${go}</button>${ex?`<button type="button" class="lnk bad" data-act="del">${sh.type==='salary'?'شيل الراتب':'احذف العملية'}</button>`:''}</form>`);
+  if(sh.type==='tx'){drawShare();drawThumb()}
   live();
 }
+/* ---------- receipt: how much of it is mine ---------- */
+const fresh=()=>({m:'all',div:0,part:'',items:[]});
+function mine(v){ // the part of the total that counts, in fils; null when something is not readable yet
+  const T=parse(v.amt),p=v.sp;if(!T||p.m==='all')return T;
+  if(p.m==='part'){const a=p.div?Math.round(T/p.div):parse(p.part);return a>0&&a<=T?a:null}
+  const L=p.items.filter(i=>i.p!==''||i.n),P=L.map(i=>parse(i.p));if(P.includes(null))return null;
+  const sum=P.reduce((a,x)=>a+x,0),not=L.reduce((a,x,i)=>a+(x.no?P[i]:0),0),k=sum?T/sum:1; // tax, service or a discount is shared out in proportion
+  const a=Math.round(T-not*(k>=.75&&k<=1.3?k:1));return a>0&&a<=T?a:null;
+}
+function drawShare(){
+  const e=$('s-sh'),v=sh.v,p=v.sp;if(!e)return;
+  if(p.m==='all'&&!p.show&&!sh.pic&&!sh.img){e.innerHTML='<button type="button" class="lnk" data-act="sp:show">مو كله عليك؟ احسب حصتك</button>';return}
+  e.innerHTML=`<div class="share"><div class="seg">${[['all','كله علي'],['part','دفعت جزء'],['items','أشياء مو لي']].map(([k,l])=>`<label><input type="radio" name="spm" id="spm-${k}" value="${k}"${p.m===k?' checked':''}>${l}</label>`).join('')}</div>${
+  p.m==='part'?`<div class="chips">${[[2,'النص'],[3,'الثلث'],[4,'الربع']].map(([d,l])=>`<button type="button" class="chip" data-act="sp:div:${d}" aria-pressed="${p.div===d}">${l}</button>`).join('')}</div><label class="fld">أو اكتب كم دفعت<span class="sfx" data-s="د.ب"><input type="text" inputmode="decimal" id="sp-part" data-sp="part" value="${esc(p.part)}" placeholder="0" autocomplete="off"></span></label>`:
+  p.m==='items'?`<p class="mut">${p.items.length?'اضغط «لي» على الشي اللي مو لك وما ينحسب.':'اكتب الأشياء اللي مو لك وأسعارها.'}</p>${p.items.map((i,n)=>`<div class="it${i.no?' no':''}"><input type="text" id="it-${n}-n" data-sp="${n}:n" value="${esc(i.n)}" maxlength="40" aria-label="اسم الغرض" placeholder="الغرض" autocomplete="off"><input type="text" inputmode="decimal" id="it-${n}-p" data-sp="${n}:p" value="${esc(i.p)}" aria-label="السعر" placeholder="0" autocomplete="off"><button type="button" id="it-${n}" data-act="sp:no:${n}" aria-pressed="${!i.no}">${i.no?'مو لي':'لي'}</button></div>`).join('')}<button type="button" class="lnk" data-act="sp:add">أضف غرض</button>`:''}<div class="mine" id="s-mine"></div><p class="mut" id="s-why"></p></div>`;
+  drawMine();
+}
+function drawMine(){
+  const e=$('s-mine');if(!e)return;const v=sh.v,T=parse(v.amt),a=mine(v),p=v.sp;let w='';
+  e.innerHTML=`<span>ينحسب عليك</span><b>${a?bd(a):'—'}</b>`;
+  if(T&&p.m==='items'&&p.items.length){const s=p.items.reduce((x,i)=>x+(parse(i.p)||0),0),k=s?T/s:1;w=s===T?'':k>=.75&&k<=1.3?`فرق ${bd(Math.abs(T-s))} بين الأغراض والمجموع (ضريبة أو خصم) موزّع على الأغراض حسب سعرها.`:'أسعار الأغراض ما تطابق المجموع. راجعها، أو أضف الناقص.'}
+  else if(T&&!a&&p.m==='part'&&(p.part||p.div))w='لازم يكون أقل من المجموع أو مثله.';
+  $('s-why').innerHTML=w;
+}
+function drawThumb(){
+  const e=$('s-th'),s=sh;if(!e)return;const put=src=>{if(sh!==s||!$('s-th'))return;$('s-th').hidden=false;$('s-th').innerHTML=`<img alt="صورة الرصيد"><button type="button" class="lnk" data-act="pic:see">شوف الصورة</button><button type="button" class="lnk bad" data-act="pic:rm">شيلها</button>`;$('s-th').firstChild.src=src;s.src=src};
+  if(s.img)put(s.img);else if(s.edit&&s.orig.pic&&!s.nopic){e.hidden=false;e.innerHTML='<span class="mut">نجيب صورة الرصيد…</span>';db.pics.get(s.id).then(d=>{if(sh!==s||!$('s-th'))return;d?put(d):$('s-th').innerHTML='<span class="mut">الصورة ما وصلت. تأكد من النت وافتح العملية مرة ثانية.</span>'})}else e.hidden=true;
+}
+async function shrink(f){
+  const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+    for(const[size,q]of[[1500,.65],[1100,.55],[800,.5]]){const k=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<420000||size===800)return d}
+  }finally{URL.revokeObjectURL(u)}
+}
 function live(){
+  if(sh.type==='tx')drawMine();
   if(sh.type==='tx')$('s-hint').textContent={exp:'ينضاف لمصروف القسم.',pay:'دين أو قسط سددته، وينضاف لمصروف القسم.',ref:'مبلغ رجع لك، وينقص من مصروف القسم.'}[sh.v.kind];
   if(sh.type==='salary'){const a=parse(sh.v.amt),cs=catsNow();if(a>0){const S=split(cs,a);$('s-prev').innerHTML=cs.map(c=>`<div><span>${esc(c.name)}</span><span>${bd(S.out[c.id])}</span></div>`).join('')+(S.short?`<p class="err">أقل من الثابت بـ ${bd(S.short)}</p>`:'')}else $('s-prev').innerHTML=''}
 }
@@ -483,13 +525,19 @@ function fill(o){
   live();
 }
 const guess=(text,note)=>Reader.read(text,{note,cats:catsNow().filter(c=>!c.jar),past:all,typed:!note&&!sh.pic});
-function told(){sh.pic?fill(guess(sh.pic,sh.v.say)):sh.v.say.trim()?fill(guess(sh.v.say,'')):fill({amt:0,place:'',cat:'',kind:'exp',date:''})}
+function told(){
+  if(sh.pic){const h=Reader.share(sh.v.say);fill(guess(sh.pic,h?h.rest:sh.v.say));if(!sh.hand?.sp){const p=sh.v.sp;if(h&&(h.div||h.paid))Object.assign(p,{m:'part',div:h.div||0,part:h.paid?plain(h.paid):''});else{const no=Reader.notMine(sh.v.say,p.items);p.items.forEach((x,i)=>{x.no=no.includes(i)?1:0});p.m=no.length?'items':'all'}drawShare()}return}
+  const h=Reader.share(sh.v.say,true);if(h&&!sh.hand?.sp){Object.assign(sh.v.sp,{m:'part',show:1,div:h.div||0,part:h.paid?plain(h.paid):''});fill(guess(h.rest,''));drawShare();return}
+  if(!sh.hand?.sp&&sh.v.sp.m!=='all'){sh.v.sp=fresh();drawShare()}
+  sh.v.say.trim()?fill(guess(sh.v.say,'')):fill({amt:0,place:'',cat:'',kind:'exp',date:''})
+}
 async function photo(f){
   const s=sh,n=s.pn=(s.pn||0)+1,on=()=>sh===s&&s.pn===n,st=(t,bad)=>{if(!on())return;s.st=t;$('s-st').textContent=t;$('s-st').classList.toggle('bad',!!bad)};
   st('نجهّز القراءة… أول مرة تاخذ شوي.');
+  shrink(f).then(d=>{if(on()){s.img=d;drawThumb();drawShare()}}).catch(()=>{});
   try{
     const t=await Promise.race([new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),120000)),Reader.ocr(f,p=>st(p<0?'نجهّز القراءة… أول مرة تاخذ شوي.':`نقرأ الصورة… ${p}%`))]);if(!on())return;
-    s.pic=t.trim();told();
+    s.pic=t.trim();s.v.sp={...fresh(),items:Reader.items(s.pic).map(i=>({n:i.n,p:plain(i.p),no:0}))};if(s.hand)delete s.hand.sp;told();
     const miss=[!s.v.amt&&'المبلغ',!s.v.cat&&'القسم'].filter(Boolean);
     st(!s.pic?'ما طلع لنا كلام بالصورة. جرّب صورة أوضح أو اكتبها.':miss.length?`قريناها، بس كمّل ${miss.join(' و')}. وتقدر تكتب فوق عن شنو، مثل: أكل.`:'عبّيناها لك. راجع المبلغ والقسم واحفظ.',!s.pic);
   }catch(e){st(e?.message==='image'?'هالملف ما ينفتح كصورة. جرّب لقطة شاشة.':'ما قدرنا نقرأ الصورة. تأكد من النت وجرّب، أو اكتبها بكلمتين.',true)}
@@ -501,7 +549,7 @@ function open(s){
 }
 const close=()=>{sh=null;const d=$('dlg');if(!d.open||calm.matches)return d.close();d.classList.add('bye');setTimeout(()=>{if(!sh){d.close();d.classList.remove('bye')}},190)};
 const newId=c=>db.collection(c).doc().id;
-const oTx=(cat='',a='')=>open({type:'tx',id:newId('txns'),hand:{...(cat?{cat:1}:{}),...(a?{amt:1}:{})},v:{say:'',kind:'exp',cat,amt:a,place:'',date:'',note:''}});
+const oTx=(cat='',a='')=>open({type:'tx',id:newId('txns'),hand:{...(cat?{cat:1}:{}),...(a?{amt:1}:{})},v:{say:'',kind:'exp',cat,amt:a,place:'',date:'',note:'',sp:fresh()}});
 const oJar=(k,a='')=>open({type:'jar',jar:k,id:newId('jar'),v:{dir:'in',amt:k==='gold'?'':a,paid:k==='gold'?a:'',cnt:true,date:'',note:''}});
 function lim(p){let t;return Promise.race([p,new Promise((_,r)=>{t=setTimeout(()=>r({code:'slow'}),15000)})]).finally(()=>clearTimeout(t))}
 const why=e=>e?.code==='quota_exceeded'?'المساحة امتلت. احذف عمليات قديمة وجرّب مرة ثانية.':['revoked','not_granted','capability_disabled'].includes(e?.code)?'انقطع الاتصال ببياناتك. سكّر الصفحة وافتحها مرة ثانية.':'ما انحفظ. تأكد من النت واضغط مرة ثانية، وما راح يتكرر.';
@@ -518,12 +566,15 @@ async function submit(){
     try{const r=await db.put(s.rows);dirty=false;ed=null;close();toast(r==='local'?LOCAL:'رجعت النسخة')}catch(e){say(why(e));$('s-go').disabled=false}
     busy=false;return;
   }
-  const a=parse(v.amt),unit=s.type==='jar'&&s.jar==='gold'?'4.25':'3.500';
+  const T=parse(v.amt),a=s.type==='tx'&&T?mine(v):T,unit=s.type==='jar'&&s.jar==='gold'?'4.25':'3.500';
+  if(T&&!a)return say(v.sp.m==='part'?'اكتب كم دفعت، ولازم يكون أقل من المجموع أو مثله.':'راجع أسعار الأغراض. لازم يبقى شي ينحسب عليك.');
   if(!a)return say(`اكتب رقم أكبر من صفر، مثل ${unit}`,'s-amt');
   const date=v.date||d0();if(!/^\d{4}-\d\d-\d\d$/.test(date))return say('اختر التاريخ.','s-date');
   const m=period(date),base={date,month:m,note:(v.note||'').trim(),ts:s.ts||Date.now()};let path,doc,msg='انحفظ';
   if(s.type==='salary'){path='months/'+month;doc={...mdoc,salary:a,cats:catsNow()};msg='توزع الراتب'}
-  if(s.type==='tx'){if(!v.cat)return say('اختر القسم.');path='txns/'+s.id;doc={...base,place:(v.place||'').trim(),kind:v.kind,amt:a,cat:v.cat,cn:catsNow().find(c=>c.id===v.cat)?.name||s.cn||''}}
+  if(s.type==='tx'){if(!v.cat)return say('اختر القسم.');path='txns/'+s.id;doc={...base,place:(v.place||'').trim(),kind:v.kind,amt:a,cat:v.cat,cn:catsNow().find(c=>c.id===v.cat)?.name||s.cn||''};
+    const p=v.sp;if(p.m!=='all'){doc.full=T;doc.split={m:p.m,div:p.div||0,part:p.part,items:p.m==='items'?p.items.filter(i=>i.n||i.p!=='').map(i=>({n:i.n.trim(),p:parse(i.p)||0,no:i.no?1:0})):[]}}
+    if(s.img||(s.edit&&s.orig.pic&&!s.nopic))doc.pic=1}
   if(s.type==='jar'){
     const c=jarCat(s.jar),inn=v.dir==='in';let paid=0;
     if(!inn&&a>bal(s.jar,s.id))return say(`ما عندك هالكثر. الموجود ${plain(bal(s.jar,s.id))}`,'s-amt');
@@ -537,21 +588,21 @@ async function submit(){
     if(w){s.twin=a+date;say(`مسجّل عندك مثلها بنفس اليوم والمبلغ${title(w)?`: «${title(w)}»`:''}. إذا هي عملية ثانية، اضغط احفظ مرة ثانية.`);$('se').scrollIntoView({block:'nearest'});return}
   }
   busy=true;$('s-go').disabled=true;say('');
-  try{const r=await lim(db.doc(path).set(doc));if(sh===s)close();toast(r==='local'?LOCAL:msg);play($('e-'+s.id)||(doc.cat&&$('c-'+doc.cat)?.parentElement),'glow')}
+  try{if(s.img)await db.pics.put(s.id,s.img);const r=await lim(db.doc(path).set(doc));if(s.nopic&&!s.img)db.pics.drop(s.id);if(sh===s)close();toast(r==='local'?LOCAL:msg);play($('e-'+s.id)||(doc.cat&&$('c-'+doc.cat)?.parentElement),'glow')}
   catch(e){if(sh===s){say(why(e));$('s-go').disabled=false}}
   busy=false;
 }
 const shape=c=>JSON.stringify((c||[]).map(x=>[x.id,x.name,x.type,x.v]));
 async function remove(){
   if(busy||!sh)return;const s=sh,ref=s.type==='salary'?db.doc('months/'+s.month):db.doc((s.type==='jar'?'jar/':'txns/')+s.id),old=s.orig;busy=true;
-  try{if(s.type==='salary'&&(old.locked||shape(old.cats)!==shape(set.cats))){const{salary:_,...n}=old;await lim(ref.set(n))}else await lim(ref.delete());close();toast(s.type==='salary'?'انشال الراتب':'انحذفت العملية',()=>lim(ref.set(old)).then(()=>toast(s.type==='salary'?'رجع الراتب':'رجعت العملية')).catch(e=>toast(why(e))))}
+  try{if(s.type==='salary'&&(old.locked||shape(old.cats)!==shape(set.cats))){const{salary:_,...n}=old;await lim(ref.set(n))}else {await lim(ref.delete());if(old.pic)db.pics.drop(s.id)}close();toast(s.type==='salary'?'انشال الراتب':'انحذفت العملية',()=>(old.pic&&db.pics.keep(s.id),lim(ref.set(old))).then(()=>toast(s.type==='salary'?'رجع الراتب':'رجعت العملية')).catch(e=>toast(why(e))))}
   catch(e){$('se').textContent='ما انحذفت. تأكد من النت وجرّب مرة ثانية.'}
   busy=false;
 }
 function edit(k,id){
   const e=(k==='jar'?moves:all).find(x=>x.id===id);if(!e)return;const{id:_,...orig}=e;
   const s={edit:true,id,orig,ts:e.ts,cn:e.cn,type:k};
-  s.v=k==='tx'?{kind:e.kind,cat:e.cat,place:e.place||'',amt:plain(e.amt),date:e.date,note:e.note}:{dir:e.delta<0?'out':'in',amt:plain(Math.abs(e.delta)),paid:e.paid?plain(e.paid):'',cnt:!!e.paid,date:e.date,note:e.note};
+  s.v=k==='tx'?{kind:e.kind,cat:e.cat,place:e.place||'',amt:plain(e.full||e.amt),date:e.date,note:e.note,sp:e.split?{...fresh(),...e.split,items:(e.split.items||[]).map(i=>({n:i.n,p:plain(i.p),no:i.no}))}:fresh()}:{dir:e.delta<0?'out':'in',amt:plain(Math.abs(e.delta)),paid:e.paid?plain(e.paid):'',cnt:!!e.paid,date:e.date,note:e.note};
   if(k==='jar')s.jar=e.jar;open(s);
 }
 let tt;function toast(t,undo){const e=$('toast');clearTimeout(tt);e.textContent='';const s=document.createElement('span');s.textContent=t;e.append(s);if(undo){const b=document.createElement('button');b.textContent='تراجع';b.onclick=()=>{e.hidden=true;undo()};e.append(b)}e.hidden=false;tt=setTimeout(()=>{e.hidden=true},undo?7000:3000)}
@@ -570,9 +621,18 @@ document.addEventListener('click',e=>{
   else if(a==='tojar')oJar(x,sh.v.amt);
   else if(a==='edit')edit(x,y);
   else if(a==='close')close();
+  else if(a==='sp'){
+    const p=sh.v.sp;(sh.hand??={}).sp=1;
+    if(x==='show')p.show=1;else if(x==='div'){p.div=p.div===+y?0:+y;p.part=''}else if(x==='no')p.items[+y].no=p.items[+y].no?0:1;else if(x==='add')p.items.push({n:'',p:'',no:1});
+    const id=b.id;drawShare();if(x==='add')$(`it-${p.items.length-1}-n`).focus();else if(id)$(id)?.focus({preventScroll:true});
+  }
+  else if(a==='pic'){
+    if(x==='rm'){sh.img=null;sh.nopic=1;sh.src=null;drawThumb()}
+    else{const o=$('s-th').querySelector('.big-pic');if(o){o.remove();$('s-th').style.flexWrap='';b.textContent='شوف الصورة'}else{const i=new Image();i.src=sh.src;i.className='big-pic';i.alt='صورة الرصيد كاملة';$('s-th').style.flexWrap='wrap';$('s-th').append(i);i.style.cssText='width:100%;height:auto;object-fit:contain';b.textContent='صغّر الصورة'}}
+  }
   else if(a==='csv')csv();
   else if(a==='backup')backup();
-  else if(a==='again'){const t=all.find(e=>e.id===x);if(t){Object.assign(sh.v,{kind:'exp',cat:t.cat,place:title(t),amt:plain(t.amt)});Object.assign(sh.hand??={},{kind:1,cat:1,place:1,amt:1});drawSheet()}}
+  else if(a==='again'){const t=all.find(e=>e.id===x);if(t){Object.assign(sh.v,{kind:'exp',cat:t.cat,place:title(t),amt:plain(t.amt),sp:fresh()});Object.assign(sh.hand??={},{kind:1,cat:1,place:1,amt:1});drawSheet()}}
   else if(a==='del')remove();
   else if(a==='savesplit')saveSplit(x);
   else if(a==='lock')putMonth({...mdoc,cats:catsNow(),locked:true},'ثبتنا توزيع '+mname(month));
@@ -585,6 +645,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.ed){const[i,f]=d.ed.split(':');ed.cats[+i][f]=t.value;dirty=true;$('ee').textContent='';meter()}
+  else if(d.sp&&sh){const p=sh.v.sp;(sh.hand??={}).sp=1;if(d.sp==='part'){p.part=t.value;p.div=0;document.querySelectorAll('#s-sh .chip').forEach(c=>c.setAttribute('aria-pressed','false'))}else{const[i,f]=d.sp.split(':');p.items[+i][f]=t.value}$('se').textContent='';drawMine()}
+  else if(sh&&t.name==='spm'){(sh.hand??={}).sp=1;sh.v.sp.m=t.value;$('se').textContent='';drawShare();$('spm-'+t.value).focus({preventScroll:true})}
   else if(t.id==='epay'){ed.pay=t.value;dirty=true;$('ee').textContent='';meter()}
   else if(d.ej){const[k,f]=d.ej.split(':');ed.jars[k][f]=t.value;dirty=true;$('ee').textContent='';meter()}
   else if(sh&&t.name){sh.v[t.name]=t.type==='checkbox'?t.checked:t.value;$('se').textContent='';if(t.name==='dir')drawSheet();else if(t.name==='say'){t.style.height='auto';t.style.height=Math.min(130,t.scrollHeight+2)+'px';told()}else{(sh.hand??={})[t.name]=1;live()}}
@@ -636,7 +698,7 @@ function cloud(uid){
     if(ing){again=true;return}ing=true;again=false;let bad=!await flush();
     if(!bad){
       const at=seq,n=new Map();
-      try{for(let i=0;;i+=1000){const{data,error}=await T().select('id,data').order('id').range(i,i+999);if(error)throw error;data.forEach(r=>n.set(r.id,r.data));if(data.length<1000)break}}catch{bad=true}
+      try{for(let i=0;;i+=1000){const{data,error}=await T().select('id,data').not('id','like','pics/%').order('id').range(i,i+999);if(error)throw error;data.forEach(r=>n.set(r.id,r.data));if(data.length<1000)break}}catch{bad=true}
       if(!bad&&at!==seq)again=true; // something was saved while reading: read again rather than show the older copy
       else if(!bad){const same=ok&&n.size===M.size&&[...n].every(([k,v])=>JSON.stringify(v)===JSON.stringify(M.get(k)));if(!same){M.clear();n.forEach((v,k)=>M.set(k,v));ok=true;store();fire()}}
     }
@@ -655,9 +717,28 @@ function cloud(uid){
   const on=f=>{const g=()=>ok&&f();L.add(g);queueMicrotask(()=>L.has(g)&&g());return()=>L.delete(g)};
   const doc=p=>({id:p.split('/').pop(),get:async()=>snap(p),onSnapshot:cb=>on(()=>cb(snap(p))),set:v=>write([[p,JSON.parse(JSON.stringify(v))]]),delete:()=>write([[p,null]])});
   const col=c=>({doc:i=>doc(c+'/'+(i||Date.now().toString(36)+Math.random().toString(36).slice(2,10))),onSnapshot:cb=>on(()=>cb({docs:[...M.keys()].filter(k=>k.startsWith(c+'/')).map(snap),metadata:meta}))});
-  load();setInterval(()=>document.hidden||load(),60000);
-  document.addEventListener('visibilitychange',()=>document.hidden||load());addEventListener('online',load);addEventListener('offline',()=>mark(true));
-  return{doc,collection:col,state:()=>({n:P.size,off:down}),dump:()=>[...M],put:write,leave:async()=>{if(P.size)await flush();if(P.size)return false;localStorage.removeItem(KEY);return true}};
+  /* Receipt pictures: kept on the device first, sent to the owner's own rows when there is a connection, and read back only when opened. */
+  const box=new Promise((ok,no)=>{const r=indexedDB.open('dana-'+uid,1);r.onupgradeneeded=()=>r.result.createObjectStore('pics',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=no});box.catch(()=>{});
+  const idb=async(mode,f)=>{const d=await box;return new Promise((ok,no)=>{const t=d.transaction('pics',mode),r=f(t.objectStore('pics'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+  const row=i=>'pics/'+i,sendPic=async(id,img)=>{const{error}=await T().upsert([{user_id:uid,id:row(id),data:{img}}]);if(error)throw error};
+  let picking=false;
+  async function syncPics(){
+    if(picking||!ok)return;picking=true;
+    try{for(const x of(await idb('readonly',s=>s.getAll()))||[]){
+      if(x.gone){if(Date.now()-x.gone<9000)continue;if(!M.get('txns/'+x.id)?.pic){const{error}=await T().delete().eq('user_id',uid).eq('id',row(x.id));if(error)throw error}await idb('readwrite',s=>s.delete(x.id))}
+      else if(!x.sent){await sendPic(x.id,x.img);await idb('readwrite',s=>s.put({...x,sent:1}))}
+    }}catch{}picking=false;
+  }
+  const pics={
+    put:async(id,img)=>{try{await idb('readwrite',s=>s.put({id,img}));setTimeout(syncPics,50)}catch{await sendPic(id,img)}},
+    get:async id=>{const x=await idb('readonly',s=>s.get(id)).catch(()=>null);if(x?.img)return x.img;const{data}=await T().select('data').eq('user_id',uid).eq('id',row(id)).maybeSingle();return /^data:image\/jpeg;base64,/.test(data?.data?.img||'')?data.data.img:null},
+    drop:async id=>{const x=await idb('readonly',s=>s.get(id)).catch(()=>null);await idb('readwrite',s=>s.put({...x,id,gone:Date.now()})).catch(()=>{});setTimeout(syncPics,9500)},
+    keep:async id=>{const x=await idb('readonly',s=>s.get(id)).catch(()=>null);if(x){const{gone:_,...r}=x;await idb('readwrite',s=>r.img?s.put(r):s.delete(id)).catch(()=>{})}},
+    left:async()=>((await idb('readonly',s=>s.getAll()).catch(()=>[]))||[]).filter(x=>!x.sent&&!x.gone).length,
+    clear:()=>idb('readwrite',s=>s.clear()).catch(()=>{})};
+  load().then(syncPics);setInterval(()=>document.hidden||load().then(syncPics),60000);
+  document.addEventListener('visibilitychange',()=>document.hidden||load().then(syncPics));addEventListener('online',()=>load().then(syncPics));addEventListener('offline',()=>mark(true));
+  return{doc,collection:col,pics,state:()=>({n:P.size,off:down}),dump:()=>[...M],put:write,leave:async()=>{if(P.size)await flush();await syncPics();if(P.size||await pics.left())return false;await pics.clear();localStorage.removeItem(KEY);return true}};
 }
 function gate(){document.body.classList.add('out');$('note').hidden=true;$('login').hidden=false;$('mname').textContent='دانة';$('mspan').textContent=''}
 async function login(){

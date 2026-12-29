@@ -75,6 +75,30 @@ function read(text,{note='',cats=[],past=[],typed=false,now=new Date()}={}){
   o.cat=has(from)?from:'';
   return o;
 }
+/* The things bought, one per line of a receipt: a name and the last price on that line. */
+const NOITEM=/total|amount|balance|\bvat\b|\btax\b|cash|change|card|visa|master|benefit|paid|payment|tender|discount|service|\bfees?\b|round|due|المجموع|الإجمالي|الاجمالي|المبلغ|ضريب|خصم|الرصيد|الباقي|المدفوع|نقد|بطاقة|رسوم|خدمة|الصافي/i;
+function items(txt){
+  const o=[];for(const l of digits(txt).split('\n')){
+    if(NOITEM.test(l))continue;const n=[...l.matchAll(/(?<![\d.,/:])\d[\d,]*\.\d{3}(?![\d/:.])/g)];if(!n.length)continue;
+    const p=fils(n[n.length-1][0]),name=l.replace(/(?<![\d.,/:])\d[\d,]*\.\d{3}(?![\d/:.])/g,' ').replace(new RegExp(CUR,'gi'),' ').replace(/^\W*\d+\s*[x×*]?\s+/i,' ').replace(/^\s*[x×]{1,2}\s+/i,' ').replace(/\s\d+\s*[x×*]?(?=\s|$)/gi,' ').replace(/[.·_|:=]{2,}|[|*#]/g,' ').replace(/\s+/g,' ').replace(/^[\s.\-:]+|[\s.\-:]+$/g,'').slice(0,40);
+    if(p>0&&(name.match(/\p{L}/gu)||[]).length>=2)o.push({n:name,p});
+  }return o.slice(0,40);
+}
+/* "I paid half", "split between 3", "my share is 2.500": what part of the total is the person's. rest is the text without those words. */
+const CNT={'اثنين':2,'ثنين':2,'شخصين':2,'ثلاث':3,'ثلاثه':3,'اربع':4,'اربعه':4,'خمس':5,'خمسه':5,'سته':6};
+function share(txt,typed){
+  const t=digits(txt),E='(?![\\p{L}\\d])',B='(?<![\\p{L}\\d.])';let m;const out=(x,o)=>({...o,rest:(t.slice(0,x.index)+' '+t.slice(x.index+x[0].length)).replace(/\s+/g,' ').trim()});
+  if(m=new RegExp(B+'(?:و?(?:قسمنا\\p{L}*|تقاسمنا\\p{L}*|مقسوم\\p{L}*|قطينا\\p{L}*|بينا|بيننا)\\s*)(?:على|بين|احنا)?\\s*(\\d{1,2}|\\p{L}+)?'+E,'iu').exec(t)){const n=+m[1]||CNT[norm(m[1])]||(m[1]?0:2);if(n>=2&&n<=20)return out(m,{div:n})}
+  const F='(النص|نصه|نصها|نص|نصف|الثلث|ثلثه|ثلث|الربع|ربعه|ربع|half)';
+  if(m=new RegExp(B+(typed?'(?:دفعت|دافع|حصتي|نصيبي|علي)\\s+(?:بس\\s+)?':'(?:(?:أنا\\s+)?(?:دفعت|دافع|حصتي|نصيبي|علي)\\s+)?(?:بس\\s+)?')+F+E,'iu').exec(t))return out(m,{div:/ثلث/.test(m[1])?3:/ربع/.test(m[1])?4:2});
+  if(m=new RegExp(B+'(?:(?:أنا\\s+)?(?:دفعت|دافع|حصتي|نصيبي)\\s+)(?:بس\\s+|منه\\s+|منها\\s+)*(\\d+(?:\\.\\d{1,3})?)\\s*(?:'+CUR+')?\\s*(منه|منها|من|بس)?'+E,'iu').exec(t)){const p=fils(m[1]);if(p&&(!typed||m[2]==='من'&&/\d/.test(t.slice(m.index+m[0].length))))return out(m,{paid:p})}
+  return null;
+}
+/* "the pepsi is not mine": which of the read items those words name */
+function notMine(txt,list){
+  const no=new Set();for(const part of digits(txt).split(/[،,.\n]|\sو(?=ال)/)){const m=/^(.*?)\s*(?:مو|مب|مهو|not)\s*(?:لي|حقي|مالي|مالتي|تابع لي|mine)/i.exec(part);if(!m)continue;const w=norm(m[1]).split(' ').map(x=>x.replace(/^ال(?=.{3})/,'')).filter(x=>x.length>2);list.forEach((it,i)=>{const n=norm(it.n);if(w.some(x=>n.includes(x)))no.add(i)})}
+  return[...no];
+}
 /* ---- photo to text: Tesseract, served from this site, loaded the first time it is needed ---- */
 let worker=null,digitsOnly=null;const dir=new URL('ocr/',root.document?.currentScript?.src||'http://localhost/').href;let tell=()=>{};
 async function engine(langs,mode){
@@ -156,6 +180,6 @@ function mend(A,E){
   }
   return out.sort((x,y)=>x.a-y.a).map(l=>l.t).join('\n');
 }
-root.Reader={read,ocr,norm};
+root.Reader={read,ocr,norm,items,share,notMine};
 if(typeof module!=='undefined')module.exports=root.Reader;
 })(typeof window!=='undefined'?window:globalThis);
