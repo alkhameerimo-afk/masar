@@ -411,7 +411,7 @@ function save(blob,name){
 
 /* ---------- split editor ---------- */
 const toEd=()=>({cats:catsNow().map(c=>({...c,raw:plain(c.v,c.type==='fix'?3:2)})),jars:Object.fromEntries(['save','gold'].map(k=>[k,{open:plain(set.jars?.[k]?.open),goal:plain(set.jars?.[k]?.goal)}])),pay:String(set.payday||1)});
-const FOOT=`<div class="sec"><h2>نسخة احتياطية</h2></div><p class="mut">ملف فيه كل بياناتك بدون الصور، تحفظه عندك وترجّعه متى ما تبي.</p><button class="b2" id="bk" data-act="backup">نزّل نسخة</button><label class="b2 pick"><input type="file" id="rst" accept=".json,application/json">رجّع نسخة</label><button class="lnk" id="lout" data-act="logout" style="margin-top:20px">تسجيل خروج</button>`;
+const FOOT=`<div class="sec"><h2>نسخة احتياطية</h2></div><p class="mut">ملف فيه كل بياناتك بدون الصور، تحفظه عندك وترجّعه متى ما تبي.</p><button class="b2" id="bk" data-act="backup">نزّل نسخة</button><label class="b2 pick"><input type="file" id="rst" accept=".json,application/json">رجّع نسخة</label><div class="sec"><h2>حسابك</h2></div><button class="b2" id="acct" data-act="acct">غيّر الإيميل أو كلمة السر</button><button class="lnk" id="lout" data-act="logout" style="margin-top:20px">تسجيل خروج</button>`;
 function backup(){save(new Blob([JSON.stringify({app:'dana',v:1,rows:db.dump()})],{type:'application/json'}),`dana-backup-${today()}.json`)}
 function goodRow(r){
   if(!Array.isArray(r)||typeof r[0]!=='string'||!r[1]||typeof r[1]!=='object')return false;const[i,d]=r,I=Number.isInteger,D=/^\d{4}-\d\d-\d\d$/,C=a=>Array.isArray(a)&&a.every(c=>/^[\w-]{1,40}$/.test(c?.id)&&typeof c.name==='string'&&['fix','pct'].includes(c.type)&&I(c.v)&&[undefined,'save','gold'].includes(c.jar));
@@ -484,6 +484,8 @@ function drawSheet(){
     b=(ex?'':`<div class="quick"><label class="fld" for="s-say">اكتبها بكلمتين، أو الصق رسالة البنك</label><textarea id="s-say" name="say" rows="1" maxlength="1500" placeholder="مثل: كيتا 4.180 أكل">${esc(v.say)}</textarea>
 <label class="pic"><input type="file" id="s-pic" accept="image/*"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg>صورة رصيد أو حوالة</label><p id="s-st" role="status">${esc(sh.st||'الصورة تنقرأ داخل تلفونك، ونسخة مصغّرة منها تنحفظ في حسابك مع العملية.')}</p></div>${often.length?`<div class="chips scr" style="margin:0 -18px" aria-label="أماكنك المتكررة">${often.map(({t})=>`<button type="button" class="chip" data-act="again:${esc(t.id)}">${esc(title(t))}</button>`).join('')}</div>`:''}`)+seg('kind',v,Object.entries(KIND))+`<p class="mut" id="s-hint"></p>`+(ex&&sh.orig.pic||sh.img?`<div class="thumb" id="s-th"></div>`:'<div class="thumb" id="s-th" hidden></div>')+amt(v,'المبلغ','د.ب')+`<div id="s-sh"></div>`+`<label class="fld">المكان أو الشخص<input type="text" id="s-place" name="place" maxlength="60" value="${esc(v.place)}" autocomplete="off"></label>`+`<fieldset style="border:0;padding:0;margin:0"><legend class="fld" style="margin-bottom:6px">القسم</legend><div class="chips">${cs.map((c,i)=>`<label class="chip"><input type="radio" name="cat" id="s-cat-${i}" value="${esc(c.id)}"${v.cat===c.id?' checked':''}>${esc(c.name)}</label>`).join('')}${ex?'':'<button type="button" class="chip" data-act="tojar:save">إيداع ادخار</button><button type="button" class="chip" data-act="tojar:gold">شراء ذهب</button>'}</div>${cs.length?'':'<p class="mut" style="margin-top:8px">ما عندك أقسام للحين. أضفها من التوزيع.</p>'}</fieldset>`+fDate(v)+fNote(v);
   }
+  if(sh.type==='acct'){t='حسابك';const pw=(i,l,c)=>`<label class="fld">${l}<input type="password" id="${i}" autocomplete="${c}"></label>`;
+    b=`<label class="fld">الإيميل اللي تدخل فيه<input type="email" id="a-mail" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" value="${esc(sh.mail)}"></label>${pw('a-new','كلمة السر الجديدة','new-password')}${pw('a-new2','اكتبها مرة ثانية','new-password')}<p class="mut">اللي ما تبي تغيره خله مثل ما هو. نفس الحساب يفتح لك «مسار الحياة»، فالتغيير يمشي عليه بعد.</p>${pw('a-old','كلمة السر الحالية','current-password')}`}
   if(sh.type==='restore'){t='رجّع نسخة';go='رجّعها';const n=sh.rows.filter(([i])=>/^(txns|jar)/.test(i)).length;b=`<p>النسخة فيها <span class="n">${n}</span> عملية مع إعداداتك. أي عملية معدّلة بعد النسخة ترجع مثل ما كانت، والعمليات الجديدة ما تنمسح.</p>`}
   if(sh.type==='jar'){
     const g=sh.jar==='gold',inn=v.dir==='in',c=jarCat(sh.jar),go2=int(set.jars?.[sh.jar]?.goal),left=go2-bal(sh.jar),B=!g&&mdoc?split(catsNow(),mdoc.salary).out[c.id]:0;
@@ -576,8 +578,30 @@ async function putMonth(n,msg){
   try{const r=await lim(ref.set(n));toast(r==='local'?LOCAL:msg)}catch(e){toast(why(e))}
   busy=false;
 }
+/* The current password is checked first, so an unlocked phone alone can't change the sign-in. */
+async function account(s,say){
+  const mail=$('a-mail').value.trim(),nw=$('a-new').value,old=$('a-old').value,em=mail.toLowerCase()!==s.mail.toLowerCase();
+  if(!em&&!nw&&!$('a-new2').value)return say('ما غيرت شي للحين.','a-new');
+  if(em&&!/^\S+@\S+\.\S+$/.test(mail))return say('اكتب إيميل صحيح، مثل name@example.com','a-mail');
+  if((nw||$('a-new2').value)&&nw.length<8)return say('خل كلمة السر 8 خانات أو أكثر.','a-new');
+  if(nw!==$('a-new2').value)return say('كلمتين السر مو متطابقتين.','a-new2');
+  if(!old)return say('اكتب كلمة السر الحالية.','a-old');
+  const go=r=>{if(r.error)throw r.error};let done='';busy=true;$('s-go').disabled=true;say('');
+  try{
+    try{go(await lim(sb.auth.signInWithPassword({email:s.mail,password:old})))}catch(e){if(/invalid login/i.test(e?.message))throw{code:'old'};throw e}
+    if(nw&&nw!==old){go(await lim(sb.auth.updateUser({password:nw})));done='تغيرت كلمة السر. '}
+    if(em)go(await lim(sb.auth.updateUser({email:mail},{emailRedirectTo:location.href.split(/[?#]/)[0]})));
+    if(sh===s)close();toast(em?done+'طرشنا رابط تأكيد. افتحه من إيميلك الجديد، ومن القديم إذا وصلك عليه، ولين تأكده ادخل بالقديم.':done||'هذي نفس كلمة السر الحالية.');
+  }catch(e){
+    const c=String(e?.code||''),m=c+' '+(e?.message||'');
+    if(sh===s){if(done){$('a-old').value=nw;$('a-new').value=$('a-new2').value=''}
+    say(done+(c==='old'?'كلمة السر الحالية غلط.':/same_password|different from/i.test(m)?'هذي نفس كلمة السر الحالية.':/weak|at least|should contain/i.test(m)?'كلمة السر ضعيفة. طوّلها وحط فيها حروف وأرقام.':/not_authorized|not authorized/i.test(m)?'الخدمة ما قدرت تطرش تأكيد على هالإيميل، فما تغير.':/email_exists|already/i.test(m)?'هالإيميل مستخدم.':/email.*invalid/i.test(m)?'هالإيميل ما انقبل.':/rate|seconds/i.test(m)?'محاولات كثيرة. انتظر شوي وجرّب.':'ما قدرنا نتأكد إنه انحفظ. تأكد من النت وجرّب مرة ثانية.'),c==='old'?'a-old':'')}
+  }
+  busy=false;if($('s-go'))$('s-go').disabled=false;
+}
 async function submit(){
   if(busy||!sh)return;const s=sh,v=s.v,say=(t,f)=>{$('se').textContent=t;if(f)$(f)?.focus()};
+  if(s.type==='acct')return account(s,say);
   if(s.type==='restore'){
     busy=true;$('s-go').disabled=true;
     try{const r=await db.put(s.rows);dirty=false;ed=null;close();toast(r==='local'?LOCAL:'رجعت النسخة')}catch(e){say(why(e));$('s-go').disabled=false}
@@ -654,6 +678,7 @@ document.addEventListener('click',e=>{
   else if(a==='savesplit')saveSplit(x);
   else if(a==='lock')putMonth({...mdoc,cats:catsNow(),locked:true},'ثبتنا توزيع '+mname(month));
   else if(a==='unlock'){const n={...mdoc};delete n.locked;putMonth(n,'انفك التثبيت')}
+  else if(a==='acct')sb.auth.getSession().then(({data})=>data.session?open({type:'acct',mail:data.session.user.email||'',v:{}}):toast('ادخل بحسابك أول.')).catch(()=>toast('ما قدرنا نفتح حسابك. تأكد من النت.'))
   else if(a==='logout')db.leave().then(ok=>ok?sb.auth.signOut({scope:'local'}).catch(()=>{}).finally(()=>{localStorage.removeItem(TOKEN);location.reload()}):toast('فيه تعديلات للحين بتلفونك بس. انتظر النت يرجع وبعدها اطلع.'))
   else if(a==='undo'){dirty=false;ed=null;drawSplit()}
   else if(a==='new'){ed.cats.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:'',type:x,v:0,raw:''});dirty=true;drawSplit();$('n-'+(ed.cats.length-1)).focus()}
