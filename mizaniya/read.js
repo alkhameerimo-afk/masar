@@ -1,0 +1,131 @@
+/* Turns a line someone typed, a bank message, or the text of a photo into the fields of one entry. Runs on the device only. */
+(root=>{
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,'يناير':1,'فبراير':2,'مارس':3,'أبريل':4,'ابريل':4,'مايو':5,'يونيو':6,'يوليو':7,'أغسطس':8,'اغسطس':8,'سبتمبر':9,'أكتوبر':10,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
+const CUR='(?:BHD|BH\\.?D|B\\.?D\\.?|د\\s?\\.\\s?ب\\.?|دينار(?:\\s?بحريني)?)';
+const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/(\d)٫(\d)/g,'$1.$2').replace(/(\d)٬(\d)/g,'$1,$2').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
+const norm=s=>digits(s).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064b-\u0652ـ]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const fils=t=>{t=t.replace(/,(?=\d{3}(?:\D|$))/g,'');if(!/^\d{1,7}(\.\d{1,3})?$/.test(t))return 0;const[a,b='']=t.split('.');return +a*1000+ +b.padEnd(3,'0')};
+/* Places people here know, with the group each belongs to */
+const PLACES=[['food','Texas Chicken','تكساس'],['food','كيتا','keeta'],['food','طلبات','talabat'],['food','جاهز','jahez'],['food','Jasmis','جاسمز'],['food',"McDonald's",'mcdonald|ماكدونالد|ماك'],['food','KFC','kfc|كنتاكي'],['food','Starbucks','starbucks|ستاربكس'],['food','التميمي','tamimi|تميمي'],['food','لولو','lulu|لولو هايبر'],['food','كارفور','carrefour|كارفور'],['food','الجزيرة','al jazira|الجزيره سوبر'],
+['car','بابكو','bapco|بابكو'],['car','Uber','uber|اوبر'],['car','كريم','careem'],['me','Jashanmal','jashanmal|جاشنمال'],['me','Ramez','ramez|رامز'],['me','نون','noon'],['me','Amazon','amazon|امازون'],['me','SHEIN','shein|شي ان'],['claude','Claude','claude|anthropic']].map(([g,n,w])=>[g,n,new RegExp('(^| )('+norm(n)+'|'+w+')( |$)')]);
+const WORDS={food:/(^| )(ال)?(اكل|غدا|غداء|عشا|عشاء|ريوق|فطور|مطعم|قهوه|كوفي|كافيه|كافي|كرك|شاي|سوبرماركت|بقاله|برادات|مخبز|خباز|حلويات|ايسكريم|ايس كريم|طلعه|طلعات|سينما|restaurant|rest|cafe|coffee|cold store|supermarket|market|bakery|grill|burger|pizza|chicken|shawarma|sweets|icecream|ice cream|cinema|food)( |$)/,
+car:/(^| )(ال)?(بنزين|بترول|سياره|موقف|مواقف|تاكسي|باص|غسيل سياره|غسيل السياره|fuel|petrol|gas station|car wash|parking|taxi|garage|tyre|tyres)( |$)/,
+uni:/(^| )(ال)?(جامعه|كتاب|كتب|ملزمه|ملازم|طباعه|قرطاسيه|رسوم دراسيه|university|polytechnic|bookshop|stationery|printing)( |$)/,
+gift:/(^| )(ال)?(هديه|هدايا|صدقه|تبرع|عيديه|ورد|gift|gifts|flowers|charity|donation)( |$)/,
+emg:/(^| )(ال)?(طوارئ|دكتور|مستشفي|عياده|صيدليه|علاج|pharmacy|hospital|clinic|medical)( |$)/,
+me:/(^| )(ال)?(ملابس|ثوب|نعال|جوتي|حلاق|حلاقه|عطر|لعبه|العاب|جيم|نادي|barber|salon|clothes|perfume|game|games|gym)( |$)/};
+function amount(txt,typed){
+  const c=[];
+  txt.split('\n').forEach((l,i,a)=>{
+    const up=i&&!/\d/.test(a[i-1])?a[i-1]:'';
+    const add=(m,cur)=>{ // judge each number by the words right before it, or by the label on the line above
+      const v=fils(m[1]),at=m.index,b=l.slice(Math.max(0,at-32),at),pre=/\p{L}{3}/u.test(b)?b:b+' '+up,near=pre+' '+l.slice(at+m[0].length,at+m[0].length+14);
+      const bad=/balance|available|limit|الرصيد|رصيد|المتاح|change|\bcash\b|sub\s*-?total|الفرعي/i.test(pre)||!typed&&/\bfees?\b|رسوم|\bvat\b|ضريب/i.test(pre),top=/total|amount|المبلغ|مبلغ|الإجمالي|الاجمالي|المجموع|الصافي/i.test(near);
+      if(v>0)c.push({v,s:(bad?-20:0)+(top?6:0)+(cur?4:0),i,grand:/total|الإجمالي|المجموع|الصافي/i.test(near)});
+    };
+    let hit=false;
+    for(const m of l.matchAll(new RegExp(CUR+'\\s*[:=]?\\s*[-−+]?\\s*(\\d[\\d,]*(?:\\.\\d{1,3})?)(?![\\d/:])','gi'))){add(m,1);hit=true}
+    for(const m of l.matchAll(new RegExp('(?<![\\d.,/:])(\\d[\\d,]*(?:\\.\\d{1,3})?)\\s*'+CUR,'gi'))){add(m,1);hit=true}
+    if(!hit)for(const m of l.matchAll(typed?/(?<![\d.,/:\-])(\d[\d,]*(?:\.\d{1,3})?)(?![\d/:.\-])/g:/(?<![\d.,/:\-])(\d[\d,]*\.\d{3})(?![\d/:.\-])/g))add(m,0);
+  });
+  if(!c.length)return 0;
+  c.sort((a,b)=>b.s-a.s||(b.grand-a.grand)||(a.grand?b.v-a.v:a.i-b.i));
+  return c[0].s<-5?0:c[0].v;
+}
+function date(txt,now){
+  const p=n=>String(n).padStart(2,'0'),mk=(y,m,d)=>{y=+y;if(y<100)y+=2000;const t=new Date(y,m-1,d),a=(now-t)/864e5;return m>=1&&m<=12&&t.getMonth()===m-1&&a>-1.5&&a<740?`${y}-${p(m)}-${p(d)}`:''};
+  let m,r;
+  if((m=/(?<!\d)(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(txt))&&(r=mk(m[1],+m[2],+m[3])))return r;
+  if((m=/(?<!\d)(\d{1,2})[-/](\d{1,2})[-/](20\d\d|\d\d)(?!\d)/.exec(txt))&&(r=mk(m[3],+m[2],+m[1])||mk(m[3],+m[1],+m[2])))return r;
+  if((m=/(?<!\d)(\d{1,2})[\s\-]*(\p{L}{3,9})\.?[\s,\-]*(20\d\d|\d\d)(?!\d)/u.exec(txt))){const k=MON[m[2].toLowerCase()]||MON[m[2].slice(0,3).toLowerCase()];if(k&&(r=mk(m[3],k,+m[1])))return r}
+  if((m=/(?<!\p{L})([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(20\d\d)/u.exec(txt))){const k=MON[m[1].slice(0,3).toLowerCase()];if(k&&(r=mk(m[3],k,+m[2])))return r}
+  const back=/(^|\s)(أمس|امس|البارحة|البارحه)(\s|$)/.test(txt)?1:/(^|\s)(اليوم)(\s|$)/.test(txt)?0:-1;
+  if(back>=0){const t=new Date(now);t.setDate(t.getDate()-back);return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}`}
+  return '';
+}
+const tidy=s=>s.replace(new RegExp('[-−+]?\\s*'+CUR+'\\s*[\\d.,]+|[\\d.,]+\\s*'+CUR,'gi'),' ').replace(/[*#|_~<>"“”«»]+/g,' ').replace(/\b(bahrain|manama|bhr|bh|w\.?l\.?l|b\.?s\.?c|co\.?)\b\.?/gi,' ').replace(/\s{2,}/g,' ').replace(/^[\s:،,.\-–]+|[\s:،,.\-–]+$/g,'').slice(0,60);
+const okPlace=s=>(s.match(/\p{L}/gu)||[]).length>=3&&!/^(bank|iban|account|current|savings|available|balance|amount|date|fees?|الرصيد|رصيد|المبلغ|التاريخ|الرسوم|المستفيد|حساب|بنك|رقم)/i.test(s)&&!/\d{6,}/.test(s);
+function place(txt,typed){
+  const L=txt.split('\n').map(s=>s.trim()).filter(Boolean);
+  const lab=/^(?:to|pa(?:id|y(?:ment)?) to|transfer(?:red)? to|sent to|beneficiary(?:'?s)?(?: name)?|merchant(?: name)?|recipient(?: name)?|receiver(?: name)?|إلى|الى|المستفيد|اسم المستفيد|المستلم|اسم المستلم|التاجر|اسم التاجر|المتجر)(?![\p{L}])\s*[:：\-]?\s*(.*)$/iu;
+  for(let i=0;i<L.length;i++){const m=lab.exec(L[i]);if(m){const a=tidy(m[1]);if(okPlace(a))return a;const b=tidy(L[i+1]||'');if(okPlace(b)&&!lab.test(L[i+1]))return b}}
+  const flat=L.join(' ');let m;
+  if(m=/(?:\bat|\bto|\bfrom|لدى|لدي|إلى|الى)\s+([\p{L}&'][\p{L}\p{N}&'’.\- ]{2,50}?)(?=\s+(?:on|dated|using|with|ref|via|for|in|بتاريخ|في|بواسطة|ببطاقة)(?!\p{L})|\s*[,،;:]|\.\s|\.?$|\s+\d)/iu.exec(flat)){const a=tidy(m[1]);if(okPlace(a)&&!/^(your|you|the|حسابك|بطاقتك)/i.test(a))return a}
+  if(typed)return '';
+  for(const l of L.slice(0,4)){const a=tidy(l);if(okPlace(a)&&!/\d{1,2}:\d\d|receipt|invoice|فاتورة|إيصال|ايصال|transfer|success|تحويل|تم |ناجح|details|تفاصيل|amount|total|date/i.test(l))return a}
+  return '';
+}
+function group(t){const n=norm(t);if(!n)return null;for(const[g,name,re]of PLACES)if(re.test(n))return{g,name};for(const g of['car','emg','uni','gift','me','food'])if(WORDS[g].test(n))return{g};return null}
+/* text: from a photo or typed. note: what the person added in their own words, which always wins.
+   cats: [{id,name}]. past: entries already saved, newest first, so a place goes where it went last time. */
+function read(text,{note='',cats=[],past=[],typed=false,now=new Date()}={}){
+  text=digits(text);note=digits(note);typed=typed&&!/\n|\b(bhd|account|card|iban)\b|حسابك|بطاقتك/i.test(text);
+  const all=note+'\n'+text,nt=norm(text),nn=norm(note),has=i=>cats.some(c=>c.id===i),byName=t=>t&&cats.find(c=>{const n=norm(c.name);return(' '+t+' ').includes(' '+n+' ')||n.split(' ').some(w=>w.length>3&&(' '+t+' ').includes(' '+w+' '))});
+  const o={amt:amount(note,true)&&new RegExp(CUR,'i').test(note)?amount(note,true):amount(text,typed)||amount(note,true),date:date(note,now)||date(text,now),place:'',cat:'',kind:'exp'};
+  if(/رجع لي|رجّع|رجعوا|استرداد|استرجاع|refund|received|credited|وصلك|استلمت|إيداع في حسابك|تم إيداع/i.test(all))o.kind='ref';
+  else if(/(^|\s)(قسط|سداد|سددت|دين|installment|instalment)(\s|$)/i.test(all))o.kind='pay';
+  const known=group(note)?.name?group(note):group(text);
+  const old=past.find(p=>{const n=norm(p.place);return n.length>2&&(' '+nn+' '+nt+' ').includes(' '+n+' ')});
+  o.place=old?.place||known?.name||place(text,typed)||'';
+  if(!o.place&&typed){ // what is left of a short typed line once the amount, date and category words are out
+    let s=text.replace(new RegExp('(\\d[\\d.,]*)\\s*'+CUR+'?','gi'),' ').replace(new RegExp(CUR,'gi'),' ').replace(/(^|\s)(من|في|عند|على|حق|أمس|امس|البارحة|اليوم|دفعت|شريت|صرفت|رجع لي|رجّع لي|سداد|قسط)(?=\s|$)/g,' ').replace(/\s{2,}/g,' ').trim();
+    const keep=s.split(' ').filter(w=>!/^(أكل|اكل|بنزين|غدا|عشا|ريوق|جامعة|هدية)$/.test(w)).join(' ');o.place=tidy(keep||s);
+  }
+  const from=byName(nn)?.id||group(note)?.g||old?.cat||(typed&&byName(nt)?.id)||past.find(p=>o.place&&norm(p.place||p.note)===norm(o.place))?.cat||known?.g||group(o.place)?.g||'';
+  o.cat=has(from)?from:'';
+  return o;
+}
+/* ---- photo to text: Tesseract, served from this site, loaded the first time it is needed ---- */
+let worker=null,digitsOnly=null;const dir=new URL('ocr/',root.document?.currentScript?.src||'http://localhost/').href;let tell=()=>{};
+async function engine(langs,mode){
+  if(!root.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=dir+'tesseract.min.js';s.onload=ok;s.onerror=()=>{s.remove();no(new Error('load'))};document.head.append(s)});
+  const w=await root.Tesseract.createWorker(langs,1,{workerPath:dir+'worker.min.js',corePath:dir.replace(/\/$/,''),langPath:dir.replace(/\/$/,''),workerBlobURL:false,logger:m=>tell(m)});
+  await w.setParameters({tessedit_pageseg_mode:mode});return w;
+}
+async function picture(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('image'));i.src=url});
+    const long=Math.max(im.naturalWidth,im.naturalHeight),want=Math.min(2200,Math.max(long,1500)),k=Math.min(want/long,2.5),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;let sum=0;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=p[i+1]=p[i+2]=g;sum+=g}
+    if(sum/(p.length/4)<110)for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=255-p[i]; // dark screenshots read better as dark on light
+    x.putImageData(d,0,0);return c;
+  }finally{URL.revokeObjectURL(url)}
+}
+async function ocr(file,onStep=()=>{}){
+  const c=await picture(file);
+  tell=m=>onStep(m.status==='recognizing text'?Math.round(m.progress*100):-1);onStep(-1);
+  worker??=engine(['eng','ara'],'4');let w;try{w=await worker}catch(e){worker=null;throw e}
+  const main=(await w.recognize(c)).data;
+  if(!/[\u0600-\u06ff]/.test(main.text)&&amount(digits(main.text)))return main.text;
+  // next to Arabic words the mixed reader drops digits, so each row is cut out and its numbers are read again by the English one
+  digitsOnly??=engine(['eng'],'7');let e;try{e=await digitsOnly}catch(x){digitsOnly=null;return main.text||''}
+  const E=[];for(const r of rows(c))E.push({t:(await e.recognize(r.c)).data.text.trim(),a:r.a,b:r.b});
+  const A=lines(main),lost=rows(c).filter(r=>!A.some(l=>over(l,r)));
+  if(lost.length){await w.setParameters({tessedit_pageseg_mode:'7'});try{for(const r of lost)A.push({t:(await w.recognize(r.c)).data.text.trim(),a:r.a,b:r.b})}finally{await w.setParameters({tessedit_pageseg_mode:'4'})}}
+  return mend(A.filter(l=>l.t),E);
+}
+function rows(c){
+  const w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data,ink=[],R=[];
+  for(let y=0;y<h;y++){let n=0;for(let x=0;x<w;x+=2)if(p[(y*w+x)*4]<120)n++;ink.push(n>1&&n<w*.4)}
+  for(let y=0,a=-1,last=0;y<=h;y++){if(ink[y]){if(a<0)a=y;last=y}else if(a>=0&&(y-last>5||y===h)){if(last-a>=10&&last-a<h/4)R.push([a,last+1]);a=-1}}
+  return R.slice(0,45).map(([a,b])=>{const k=Math.min(2,44/(b-a)),m=14,o=document.createElement('canvas');o.width=Math.round(w*k)+2*m;o.height=Math.round((b-a)*k)+2*m;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.imageSmoothingQuality='high';x.drawImage(c,0,a,w,b-a,m,m,o.width-2*m,o.height-2*m);return{c:o,a,b}});
+}
+const over=(o,e)=>Math.min(o.b,e.b)-Math.max(o.a,e.a)>.5*Math.min(o.b-o.a,e.b-e.a);
+const lines=d=>(d.lines||(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))).map(l=>({t:l.text.trim(),a:l.bbox.y0,b:l.bbox.y1})).filter(l=>l.t);
+function mend(A,E){
+  const NUM=/(?<![\d.,/:])\d[\d,]*\.\d{3}(?![\d/:.])/g,DAY=/(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]20\d\d|20\d\d[-/]\d{1,2}[-/]\d{1,2})(?!\d)/,out=A.map(l=>({...l,t:digits(l.t)}));
+  for(const e of E){
+    const n=e.t.match(NUM),day=DAY.exec(e.t)?.[0];
+    if(day){const l=out.find(o=>over(o,e));if(!l)out.push({t:day,a:e.a,b:e.b});else if(!DAY.test(l.t))l.t=l.t.replace(/\S*\d\S*/g,' ').trim()+' '+day}
+    if(!n)continue;
+    const l=out.find(o=>over(o,e));
+    if(!l)out.push({t:n.join('  '),a:e.a,b:e.b});
+    else if(n.length===1&&!(l.t.match(NUM)||[]).includes(n[0])){const cur=new RegExp('[\\d.,]*\\s*'+CUR,'i');l.t=cur.test(l.t)?l.t.replace(cur,' '+n[0]+' د.ب '):l.t.replace(NUM,' ')+' '+n[0]}
+  }
+  return out.sort((x,y)=>x.a-y.a).map(l=>l.t).join('\n');
+}
+root.Reader={read,ocr,norm};
+if(typeof module!=='undefined')module.exports=root.Reader;
+})(typeof window!=='undefined'?window:globalThis);
