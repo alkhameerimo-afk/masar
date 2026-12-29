@@ -82,6 +82,22 @@ async function engine(langs,mode){
   const w=await root.Tesseract.createWorker(langs,1,{workerPath:dir+'worker.min.js',corePath:dir.replace(/\/$/,''),langPath:dir.replace(/\/$/,''),workerBlobURL:false,logger:m=>tell(m)});
   await w.setParameters({tessedit_pageseg_mode:mode});return w;
 }
+/* A photo of paper has shadows and a tilt that a screenshot does not. Both are taken out, and an even, level picture is left as it is. */
+function even(p,w,h){
+  const N=Math.max(24,Math.round(Math.max(w,h)/32)),gw=Math.ceil(w/N),gh=Math.ceil(h/N),G=new Float32Array(gw*gh);
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const v=[];for(let y=j*N;y<Math.min(h,(j+1)*N);y+=4)for(let x=i*N;x<Math.min(w,(i+1)*N);x+=4)v.push(p[(y*w+x)*4]);v.sort((a,b)=>a-b);G[j*gw+i]=Math.max(40,v[Math.floor(v.length*.85)])}
+  const s=[...G].sort((a,b)=>a-b);if(s[Math.floor(s.length*.9)]-s[Math.floor(s.length*.1)]<30)return;
+  for(let y=0;y<h;y++){const v=Math.min(gh-1,Math.max(0,y/N-.5)),j=Math.min(gh-1,v|0),j2=Math.min(gh-1,j+1),fy=v-j;for(let x=0;x<w;x++){const u=Math.min(gw-1,Math.max(0,x/N-.5)),i=u|0,i2=Math.min(gw-1,i+1),fx=u-i,b=(G[j*gw+i]*(1-fx)+G[j*gw+i2]*fx)*(1-fy)+(G[j2*gw+i]*(1-fx)+G[j2*gw+i2]*fx)*fy,k=(y*w+x)*4,r=p[k]/b;p[k]=p[k+1]=p[k+2]=Math.max(0,Math.min(255,(r-.35)*425))}}
+}
+function straight(c){
+  const k=Math.min(1,700/c.width),w=Math.round(c.width*k),h=Math.round(c.height*k),t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);
+  const p=x.getImageData(0,0,w,h).data,pts=[];for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(p[(y*w+i)*4]<110)pts.push(i-w/2,y);
+  if(pts.length<400||pts.length>w*h*.6)return c;
+  const score=a=>{const s=Math.tan(a*Math.PI/180),H=new Float64Array(h+w);for(let i=0;i<pts.length;i+=2)H[Math.round(pts[i+1]-pts[i]*s+w/2)]++;let v=0;for(const n of H)v+=n*n;return v};
+  let best=0,top=score(0)*1.06;for(let a=-6;a<=6;a+=.25){const v=score(a);if(v>top){top=v;best=a}}
+  if(!best)return c;
+  const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.translate(o.width/2,o.height/2);g.rotate(-best*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2);return o;
+}
 async function picture(file){
   const url=URL.createObjectURL(file);
   try{
@@ -90,10 +106,14 @@ async function picture(file){
     const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
     const d=x.getImageData(0,0,c.width,c.height),p=d.data;let sum=0;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=p[i+1]=p[i+2]=g;sum+=g}
     if(sum/(p.length/4)<110)for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=255-p[i]; // dark screenshots read better as dark on light
-    x.putImageData(d,0,0);return c;
+    even(p,c.width,c.height);x.putImageData(d,0,0);return straight(c);
   }finally{URL.revokeObjectURL(url)}
 }
-async function ocr(file,onStep=()=>{}){
+/* The readers take a lot of memory, so they are let go a minute after the last photo. */
+let rest=0;
+const NUM=/(?<![\d.,/:])\d[\d,]*\.\d{3}(?![\d/:.])/g,DAY=/(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]20\d\d|20\d\d[-/]\d{1,2}[-/]\d{1,2})(?!\d)/;
+async function ocr(file,onStep){clearTimeout(rest);try{return await scan(file,onStep)}finally{clearTimeout(rest);rest=setTimeout(()=>{for(const p of[worker,digitsOnly])p?.then(w=>w.terminate()).catch(()=>{});worker=digitsOnly=null},60000)}}
+async function scan(file,onStep=()=>{}){
   const c=await picture(file);
   tell=m=>onStep(m.status==='recognizing text'?Math.round(m.progress*100):-1);onStep(-1);
   worker??=engine(['eng','ara'],'4');let w;try{w=await worker}catch(e){worker=null;throw e}
@@ -101,21 +121,31 @@ async function ocr(file,onStep=()=>{}){
   if(!/[\u0600-\u06ff]/.test(main.text)&&amount(digits(main.text)))return main.text;
   // next to Arabic words the mixed reader drops digits, so each row is cut out and its numbers are read again by the English one
   digitsOnly??=engine(['eng'],'7');let e;try{e=await digitsOnly}catch(x){digitsOnly=null;return main.text||''}
-  const E=[];for(const r of rows(c))E.push({t:(await e.recognize(r.c)).data.text.trim(),a:r.a,b:r.b});
-  const A=lines(main),lost=rows(c).filter(r=>!A.some(l=>over(l,r)));
+  const E=[],R=rows(c),say=async x=>(await e.recognize(x)).data.text.trim();
+  for(const r of R){
+    let t=await say(r.c); // a number can melt into the currency beside it: then its words are read one at a time
+    if(!t.match(NUM)&&!DAY.test(t)&&r.n<7&&(!t||/\d/.test(t))){const l=[];for(const x of r.words())l.push(await say(x));t=l.join('  ')}
+    E.push({t,a:r.a,b:r.b});
+  }
+  const A=lines(main),lost=R.filter(r=>!A.some(l=>over(l,r)));
   if(lost.length){await w.setParameters({tessedit_pageseg_mode:'7'});try{for(const r of lost)A.push({t:(await w.recognize(r.c)).data.text.trim(),a:r.a,b:r.b})}finally{await w.setParameters({tessedit_pageseg_mode:'4'})}}
   return mend(A.filter(l=>l.t),E);
 }
 function rows(c){
   const w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data,ink=[],R=[];
-  for(let y=0;y<h;y++){let n=0;for(let x=0;x<w;x+=2)if(p[(y*w+x)*4]<120)n++;ink.push(n>1&&n<w*.4)}
+  const cols=[];for(let x=0;x<w;x+=2){let n=0;for(let y=0;y<h;y+=4)if(p[(y*w+x)*4]<120)n++;cols.push(n>h/4*.6||x<w*.015||x>w*.985)} // the edge of the paper is not writing
+  for(let y=0;y<h;y++){let n=0;for(let x=0;x<w;x+=2)if(!cols[x/2]&&p[(y*w+x)*4]<120)n++;ink.push(n>w*.0015&&n<w*.4)}
   for(let y=0,a=-1,last=0;y<=h;y++){if(ink[y]){if(a<0)a=y;last=y}else if(a>=0&&(y-last>5||y===h)){if(last-a>=10&&last-a<h/4)R.push([a,last+1]);a=-1}}
-  return R.slice(0,45).map(([a,b])=>{const k=Math.min(2,44/(b-a)),m=14,o=document.createElement('canvas');o.width=Math.round(w*k)+2*m;o.height=Math.round((b-a)*k)+2*m;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.imageSmoothingQuality='high';x.drawImage(c,0,a,w,b-a,m,m,o.width-2*m,o.height-2*m);return{c:o,a,b}});
+  const cut=(a,b,l,r)=>{l=Math.max(0,l-4);const W=Math.min(w,r+6)-l,k=Math.min(2,44/(b-a)),m=20,o=document.createElement('canvas');o.width=Math.round(W*k)+2*m;o.height=Math.round((b-a)*k)+2*m;
+    const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.imageSmoothingQuality='high';x.drawImage(c,l,a,W,b-a,m,m,o.width-2*m,o.height-2*m);return o};
+  return R.slice(0,45).map(([a,b])=>{ // cut to the writing, since a long empty strip confuses the reader, and note where its words are
+    const W=[];for(let x=0;x<w;x+=2){if(cols[x/2])continue;let n=0;for(let y=a;y<b;y++)if(p[(y*w+x)*4]<120)n++;if(!n)continue;const g=W[W.length-1];if(g&&x-g[1]<=(b-a)*.22)g[1]=x;else W.push([x,x])}
+    return{a,b,c:W.length?cut(a,b,W[0][0],W[W.length-1][1]):null,words:()=>W.map(([l,r])=>cut(a,b,l,r)),n:W.length}}).filter(r=>r.c);
 }
 const over=(o,e)=>Math.min(o.b,e.b)-Math.max(o.a,e.a)>.5*Math.min(o.b-o.a,e.b-e.a);
 const lines=d=>(d.lines||(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))).map(l=>({t:l.text.trim(),a:l.bbox.y0,b:l.bbox.y1})).filter(l=>l.t);
 function mend(A,E){
-  const NUM=/(?<![\d.,/:])\d[\d,]*\.\d{3}(?![\d/:.])/g,DAY=/(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]20\d\d|20\d\d[-/]\d{1,2}[-/]\d{1,2})(?!\d)/,out=A.map(l=>({...l,t:digits(l.t)}));
+  const out=A.map(l=>({...l,t:digits(l.t)}));
   for(const e of E){
     const n=e.t.match(NUM),day=DAY.exec(e.t)?.[0];
     if(day){const l=out.find(o=>over(o,e));if(!l)out.push({t:day,a:e.a,b:e.b});else if(!DAY.test(l.t))l.t=l.t.replace(/\S*\d\S*/g,' ').trim()+' '+day}
