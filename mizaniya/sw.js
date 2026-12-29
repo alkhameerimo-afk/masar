@@ -1,5 +1,5 @@
 /* Keeps the site opening without a connection. Pages come from the network first, so a new version always arrives. Data never passes through here. */
-const V='dana-app-6',BIG='dana-ocr-1',SHELL=['./','read.js?v=6','supabase.js?v=1','manifest.json','icon.png','fonts/ruqaa-ar.woff2','fonts/ruqaa.woff2','fonts/readex-ar.woff2','fonts/readex.woff2','fonts/figures.woff2'];
+const V='dana-app-7',BIG='dana-ocr-1',SHELL=['./','read.js?v=6','supabase.js?v=1','manifest.json','icon.png','fonts/readex-ar.woff2','fonts/readex.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('dana-')&&n!==V&&n!==BIG).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
