@@ -52,13 +52,13 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;padding:
 .sal::after{top:-19px;inset-inline:30px;background:rgba(255,255,255,.05);clip-path:inset(0 0 11px)}
 .sal .n{font-size:24px;font-weight:300}.sal span:last-child:not(.n){color:var(--gold);font-weight:500}
 .sal.go{background:var(--gold);color:var(--ongold);justify-content:center;font-weight:600;font-size:17px;min-height:56px;margin-top:22px;box-shadow:none}.sal.go::before,.sal.go::after{display:none}
-.gem{position:relative;display:block;width:100%;text-align:center;border-radius:16px;margin-top:22px}
-.gem svg{display:block;width:100%;height:auto;overflow:visible}
-.gem span.in{position:absolute;inset:5% 14% auto;color:var(--foam);font-size:14px;line-height:1.5}
-.gem b{display:block;font-weight:300;color:var(--ink)}.gem b .n{font-size:32px;line-height:1.35;font-weight:200}
-.gold{margin-top:0;color:var(--foam);font-size:15px}.gold b{display:inline}.gold b .n{font-size:22px;color:var(--gold);font-weight:300}
-@keyframes pop{from{transform:scale(0)}}
-.new{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.5,.6,1) backwards}
+.goals{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:28px}
+.gem{position:relative;display:block;width:100%;text-align:center;border-radius:50%;color:var(--foam);font-size:14px;line-height:1.5}
+.gem svg{display:block;width:100%;height:auto}
+.gem .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 15%}
+.gem b{font-weight:300;color:var(--ink);white-space:nowrap;font-size:13px}.gem b .n{font-size:clamp(21px,6.6vw,27px);line-height:1.4;font-weight:300}
+@keyframes pop{from{opacity:0}}
+.new{animation:pop .5s ease-out backwards}
 
 main{position:relative;overflow-x:clip;min-height:50vh;padding:24px max(16px,env(safe-area-inset-right,0px),calc(50% - 360px)) calc(184px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px),calc(50% - 360px))}
 .msg{border-inline-start:2px solid var(--gold);padding:2px 14px;margin-bottom:18px;font-size:15px}.msg b{font-weight:500;color:var(--gold)}
@@ -165,7 +165,7 @@ dialog form{padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));displ
 .thumb{display:flex;align-items:center;gap:12px}.thumb img{width:64px;height:64px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
 .big-pic{width:100%;border-radius:14px;display:block}
 
-@media(max-width:959px){body:not([data-view=budget]) :is(.gem,.left){display:none}body:not([data-view=budget]) .hero{padding-bottom:16px}}
+@media(max-width:959px){body:not([data-view=budget]) :is(.goals,.left){display:none}body:not([data-view=budget]) .hero{padding-bottom:16px}}
 @media(min-width:600px){dialog{margin:auto;border-radius:30px}}
 @media(min-width:960px){
 body{display:grid;grid-template-columns:minmax(380px,40%) minmax(0,1fr)}
@@ -190,7 +190,6 @@ dialog.bye{animation:sink .2s ease-in forwards;pointer-events:none}dialog.bye::b
 </head>
 <body data-view="budget">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<radialGradient id="gp" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".34" stop-color="#FBF1EC"/><stop offset=".62" stop-color="#E7D4D6"/><stop offset=".84" stop-color="#CDB3AC"/><stop offset="1" stop-color="#8E6F6B"/></radialGradient>
 <radialGradient id="gg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFF4C2"/><stop offset=".5" stop-color="#D9B55F"/><stop offset="1" stop-color="#96660F"/></radialGradient>
 </defs></svg>
 <header class="hero"><div class="hin">
@@ -199,7 +198,7 @@ dialog.bye{animation:sink .2s ease-in forwards;pointer-events:none}dialog.bye::b
 </div></header>
 <main>
 <div id="note" class="msg" role="status">نفتح بياناتك…</div>
-<form id="login" hidden><h2>هلا بك في دانة</h2><p>الدانة أكبر لولوة، وكل دينار تجمعه يقربك منها.</p><p class="mut">بنفس إيميل وكلمة سر موقعك «مسار الحياة». هالموقع لحسابك بس.</p>
+<form id="login" hidden><h2>هلا بك في دانة</h2><p>كل دينار تسجله يبين لك وين رايحة فلوسك.</p><p class="mut">بنفس إيميل وكلمة سر موقعك «مسار الحياة». هالموقع لحسابك بس.</p>
 <label class="fld">الإيميل<input type="email" id="lem" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
 <label class="fld">كلمة السر<input type="password" id="lpw" autocomplete="current-password" required></label>
 <p class="err" id="lerr" role="alert"></p><button class="pri" id="lgo">دخول</button></form>
@@ -281,25 +280,18 @@ const bal=(k,not)=>int(set.jars?.[k]?.open)+moves.reduce((a,j)=>a+(j.jar===k&&j.
 const jarCat=k=>catsNow().find(c=>c.jar===k)||set.cats.find(c=>c.jar===k)||START.cats.find(c=>c.jar===k);
 
 /* ---------- drawing ---------- */
-const NP=40;
-const PEARLS=(()=>{ // graduated strand laid along a parabola, clasp to clasp from the right
-  const at=u=>[180-156*u,12+146*(1-u*u)],S=[[...at(-1),0]];
-  for(let i=1;i<=600;i++){const q=at(-1+i/300),l=S[i-1];S.push([...q,l[2]+Math.hypot(q[0]-l[0],q[1]-l[1])])}
-  const rs=Array.from({length:NP},(_,i)=>4+3.4*Math.sin(Math.PI*i/(NP-1))),k=S[600][2]/rs.reduce((a,x)=>a+2*x,0);
-  let d=0,j=0;return rs.map(x=>{d+=x*k;while(j<600&&S[j][2]<d)j++;d+=x*k;return[S[j][0],S[j][1],x*k*.95]});
-})();
+/* Two goals, two rings. Each is cut into equal steps (100 BHD, 1 g) that light up clockwise from the top. */
+const steps=(goal,one)=>goal%one===0&&goal/one>=4&&goal/one<=20?goal/one:10;
+function ring(id,color,v,goal,n){
+  const f=goal>0?Math.min(n,Math.max(0,v/goal*n)):0,was=seen[id]??f,gap=n>12?7:9,R=88;seen[id]=f;
+  const at=d=>{const a=(d-90)*Math.PI/180;return`${(100+R*Math.cos(a)).toFixed(2)} ${(100+R*Math.sin(a)).toFixed(2)}`};
+  const arc=(i,part)=>{const a=360/n*i+gap/2,b=a+(360/n-gap)*part;return`M${at(a)}A${R} ${R} 0 0 1 ${at(b)}`};
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="78" fill="#fff" fill-opacity=".05"/><g fill="none" stroke-width="7" stroke-linecap="round">${Array.from({length:n},(_,i)=>{const p=Math.min(1,f-i);return `<path d="${arc(i,1)}" stroke="#fff" stroke-opacity=".15"/>`+(p>.02?`<path d="${arc(i,p)}" stroke="${color}"${f>was&&i>=Math.floor(was)?` class="new" style="animation-delay:${Math.min(i-Math.floor(was),12)*90}ms"`:''}/>`:'')}).join('')}</g></svg>`;
+}
 function jewel(){
-  const b=bal('save'),g=int(set.jars?.save?.goal),f=g>0?Math.min(NP,Math.max(0,b/g*NP)):0,full=Math.floor(f+1e-9),was=seen.save??full;seen.save=full;
-  const gb=bal('gold'),gg=int(set.jars?.gold?.goal),p=gg>0?Math.min(1,Math.max(0,gb/gg)):0,cells=gg>=2000&&gg<=20000&&gg%1000===0?gg/1000:10;
-  return `<button class="gem" id="j-save" data-act="jar:save"><svg viewBox="0 0 360 184" aria-hidden="true">
-${PEARLS.map(([x,y,r],i)=>{const c=`cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"`,part=i===full?f-full:0;return i<full?`<circle ${c} fill="url(#gp)"${i>=was?` class="new" style="animation-delay:${Math.min(i-was,12)*70}ms"`:''}/>`:`<circle ${c} fill="#fff" fill-opacity=".07" stroke="#fff" stroke-opacity=".28"/>${part>.02?`<circle ${c} fill="url(#gp)" opacity="${(.2+part*.7).toFixed(2)}"/>`:''}`}).join('')}
-<path d="M180 168v16" stroke="#D9B55F" stroke-width="2.5"/><circle cx="180" cy="170" r="4" fill="none" stroke="#D9B55F" stroke-width="2.5"/></svg>
-<span class="in">الادخار<b>${bd(b)}</b>${g?b>=g?'كمل العقد، وصلت هدفك':`من <span class="n">${(g/1000).toLocaleString('en-US')}</span> د.ب`:'حدد هدفك من التوزيع'}</span></button>
-<button class="gem gold" id="j-gold" data-act="jar:gold"><svg viewBox="0 0 360 58" aria-hidden="true"><defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1CC"/><stop offset=".45" stop-color="#D9B55F"/><stop offset="1" stop-color="#A67C34"/></linearGradient><clipPath id="bar"><path d="M70 10h220l14 36q1 4-4 4H60q-5 0-4-4z"/></clipPath></defs>
-<path d="M180 0v11" stroke="#D9B55F" stroke-width="2.5"/><g clip-path="url(#bar)"><path d="M50 8h260v44H50z" fill="#2A0A12"/><path d="M${(304-248*p).toFixed(1)} 8H310v44H${(304-248*p).toFixed(1)}z" fill="url(#gb)"/>
-${Array.from({length:cells-1},(_,i)=>{const x=304-248*(i+1)/cells;return `<path d="M${x.toFixed(1)} 34v18" stroke="#2A0A12" stroke-width="2" opacity=".7"/>`}).join('')}</g>
-<path d="M70 10h220l14 36q1 4-4 4H60q-5 0-4-4z" fill="none" stroke="#D9B55F" stroke-width="2"/></svg>
-الذهب <b>${gr(gb)}</b>${gg?gb>=gg?'، كملت السبيكة':` من ${gr(gg)}`:'، حدد هدفك من التوزيع'}</button>`;
+  const b=bal('save'),g=int(set.jars?.save?.goal),gb=bal('gold'),gg=int(set.jars?.gold?.goal),no='حدد هدفك من التوزيع',yes='وصلت هدفك';
+  return `<div class="goals"><button class="gem" id="j-save" data-act="jar:save">${ring('save','#F7EBDD',b,g,steps(g,100000))}<span class="in">الادخار<b>${bd(b)}</b><span>${g?b>=g?yes:`من <span class="n">${(g/1000).toLocaleString('en-US')}</span>`:no}</span></span></button>
+<button class="gem" id="j-gold" data-act="jar:gold">${ring('gold','#D9B55F',gb,gg,steps(gg,1000))}<span class="in">الذهب<b>${gr(gb)}</b><span>${gg?gb>=gg?yes:`من ${gr(gg)}`:no}</span></span></button></div>`;
 }
 
 const ready=()=>setLive&&mOk&&jOk&&aOk;
@@ -444,7 +436,7 @@ ${c.jar?'<span></span>':`<button class="del" data-act="rm:${i}" aria-label="اح
   $('v-split').innerHTML=`<div class="sec"><h2>المبالغ الثابتة</h2></div><p class="mut">تنخصم من الراتب أول.</p>${L.filter(([c])=>c.type==='fix').map(a=>r(...a)).join('')}<button class="lnk" data-act="new:fix">أضف مبلغ ثابت</button>
 <div class="meter"><div><h2>النسب</h2><span id="sum"></span></div><span class="trk"><i id="sumb"></i></span></div><p class="mut">من اللي يبقى بعد الثابت.</p>
 ${L.filter(([c])=>c.type!=='fix').map(a=>r(...a)).join('')}<button class="lnk" data-act="new:pct">أضف قسم بنسبة</button>
-<div class="sec"><h2>الادخار والذهب</h2></div>${j('save','الادخار','د.ب')}${j('gold','الذهب','جم')}<p class="mut">رصيد البداية هو اللي كان عندك قبل التسجيل هني. أي إيداع بعده سجّله من العقد أو السبيكة.</p>
+<div class="sec"><h2>الادخار والذهب</h2></div>${j('save','الادخار','د.ب')}${j('gold','الذهب','جم')}<p class="mut">رصيد البداية هو اللي كان عندك قبل التسجيل هني. أي إيداع بعده سجّله من دايرة الادخار أو الذهب.</p>
 <div class="sec"><h2>يوم الراتب</h2></div><label class="fld">أي يوم ينزل راتبك؟ (من 1 لين 28)<input type="text" inputmode="numeric" id="epay" value="${esc(ed.pay)}" autocomplete="off"></label><p class="mut">شهر الميزانية يبتدي من يوم الراتب. وإذا طاح جمعة أو سبت، ينحسب من الخميس قبله.</p>
 <p class="err" id="ee" role="alert"></p><button class="pri" id="esave" data-act="savesplit:month">احفظ لشهر ${mname(month)} بس</button><button class="b2" id="ebase" data-act="savesplit:base">احفظه كأساس لكل الشهور</button><p class="mut" style="margin-top:10px">«الأساس» هو اللي يبتدي فيه أي شهر جديد. الشهور المثبّتة واللي دخلت راتبها ما تتغير. أهداف الادخار والذهب تنحفظ مع أي زر.</p><button class="lnk" id="eundo" data-act="undo">تراجع عن التعديل</button>${FOOT}`;
   meter();
@@ -496,7 +488,7 @@ function drawSheet(){
   if(sh.type==='jar'){
     const g=sh.jar==='gold',inn=v.dir==='in',c=jarCat(sh.jar),go2=int(set.jars?.[sh.jar]?.goal),left=go2-bal(sh.jar),B=!g&&mdoc?split(catsNow(),mdoc.salary).out[c.id]:0;
     t=g?'الذهب':'الادخار';
-    b=`<p>عندك ${g?gr(bal('gold')):bd(bal('save'))}${go2?left>0?`، باقي ${g?gr(left):bd(left)} على الهدف${B>0?`. على ${bd(B)} بالشهر توصله بعد <span class="n">${Math.ceil(left/B)}</span> شهر`:''}.`:'، ووصلت الهدف.':'.'}${!g&&go2?` كل لولوة بالعقد <span class="n">${plain(go2/NP)}</span> د.ب.`:''}</p>`
+    b=`<p>عندك ${g?gr(bal('gold')):bd(bal('save'))}${go2?left>0?`، باقي ${g?gr(left):bd(left)} على الهدف${B>0?`. على ${bd(B)} بالشهر توصله بعد <span class="n">${Math.ceil(left/B)}</span> شهر`:''}.`:'، ووصلت الهدف.':'.'}${!g&&go2?` كل خط بالدايرة <span class="n">${plain(go2/steps(go2,100000))}</span> د.ب.`:''}</p>`
     +seg('dir',v,g?[['in','شريت ذهب'],['out','بعت ذهب']]:[['in','إيداع'],['out','سحب']])+amt(v,g?'الوزن':'المبلغ',g?'جم':'د.ب')
     +(inn?g?amt(v,`دفعت كم؟ (ينحسب من «${esc(c.name)}»، وخله فاضي إذا هدية)`,'د.ب','paid'):`<label class="chk"><input type="checkbox" id="s-cnt" name="cnt"${v.cnt?' checked':''}>احسبه من ميزانية «${esc(c.name)}» هالشهر</label>`:`<p class="mut">ينقص من رصيدك هني بس، وما يغير ميزانية الشهر.</p>`)+fDate(v)+fNote(v);
   }
